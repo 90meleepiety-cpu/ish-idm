@@ -1,0 +1,19 @@
+name: Build Relay
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest -v
+      - run: python -m pip install pyinstaller
+      - run: pyinstaller --onefile --name Relay --add-data "index.html:." relay.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Relay-Windows
+          path: dist/Relay.exe

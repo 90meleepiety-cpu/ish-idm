@@ -1,0 +1,58 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Relay • Downloads</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f7fb;color:#1a2640;font:14px 'Segoe UI',Arial,sans-serif}body,header,.row,nav button,.bar,footer,.fields{display:flex;align-items:center;gap:12px}body{align-items:stretch;gap:0}aside{background:#13213a;color:white;width:218px;min-height:100vh;padding:30px 16px;flex:none}h2{display:flex;align-items:center;gap:10px;font-size:25px;margin:0 10px 40px}svg{width:34px}small,label{color:#62718b;font-size:12px}aside small{display:block;color:#97abcd;margin:28px 12px 10px;font-size:10px;letter-spacing:1.6px;font-weight:bold}button,select,input,textarea{font:inherit;color:inherit;border:1px solid #dce2ee;border-radius:8px;background:white;padding:10px 13px}button,select{cursor:pointer}button:hover{background:#edf2ff}nav button{background:none;border:0;color:#c7d2e7;width:100%;text-align:left;margin:3px 0}nav button:hover,nav .on{background:#2b4165;color:white}nav b{margin-left:auto;font-size:12px}main{flex:1;min-width:0;padding:32px 4vw}h1{font-size:27px;margin:0 auto 0 0;letter-spacing:-.8px}.primary{background:#315ce6;color:white;border-color:transparent;font-weight:600}.primary:hover{background:#2445c6}.bar{margin:26px 0 16px;flex-wrap:wrap}.bar input{margin-right:auto;width:220px}section,dialog{background:white;border:1px solid #e0e5ef;border-radius:14px;overflow:hidden;box-shadow:0 3px 8px #16284905}.row{padding:18px;border-top:1px solid #edf0f6;flex-wrap:wrap}.file{flex:2;min-width:140px;overflow-wrap:anywhere}.progress{flex:1;min-width:130px}.badge{background:#eef3ff;color:#335fc6;padding:12px 6px;border-radius:9px;width:48px;font-size:11px;text-align:center;font-weight:bold}.row small{display:block;margin-top:5px}progress{width:100%;height:9px;accent-color:#315ce6}.Completed{color:#008361}.Failed,#error{color:#be4040}.row button{padding:7px 10px}footer{justify-content:space-between;padding:15px 19px;background:#fbfcff;color:#52627c;font-size:12px}#empty{text-align:center;padding:70px 12px;color:#687996}h3{color:#1a2640;font-size:19px}#empty svg{width:58px}dialog{width:min(480px,95vw);padding:26px}dialog::backdrop{background:#0a183e70}dialog h3{margin-top:0}textarea,label input{display:block;width:100%;margin:7px 0 16px;color:#1a2640}label{flex:1}textarea{resize:vertical}.fields{justify-content:flex-end}#stats{margin:22px 0 0;color:#52627c}#stats strong{color:#224fd0}#error{overflow-wrap:anywhere}@media(max-width:850px){body{display:block}aside{width:100%;min-height:auto;padding:12px}h2{margin:0 0 8px}nav{display:flex;overflow:auto}nav button{width:auto}aside small,#types{display:none}main{padding:18px}header{flex-wrap:wrap}}
+</style>
+<aside><h2><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="11" fill="#4773ff"/><path d="M20 8v17m-8-8 8 8 8-8M10 31h20" stroke="white" stroke-width="3.5" fill="none"/></svg>Relay</h2><small>LIBRARY</small><nav id="states"></nav><small>FILE TYPES</small><nav id="types"></nav></aside>
+<main><header><h1 id="title">All downloads</h1><button onclick="call('folder')">Open folder</button><button class="primary" onclick="modal.showModal()">＋ Add links</button></header>
+<div id="stats"></div>
+<div class="bar"><input id="search" type="search" placeholder="Search downloads" oninput="draw()"><button onclick="call('resume','all')">▷ Resume all</button><button onclick="call('pause','all')">Ⅱ Pause all</button><select aria-label="Concurrent downloads" id="slots" onchange="call('limit',null,{value:this.value})"></select></div>
+<section><div id="rows"></div><footer><span id="path"></span><span id="count"></span></footer></section>
+<p><small>Keep Relay running for scheduled transfers. Closing this tab leaves the local service running.</small></p>
+<dialog id="modal"><form id="form"><h3>Add downloads</h3><label>Direct links · one per line<textarea required rows="5" id="urls" placeholder="https://example.org/file.zip"></textarea></label>
+<div class="fields"><label>Start time (optional)<input type="datetime-local" id="start"></label><label>KiB/s per file · 0 is unlimited<input id="rate" type="number" min="0" value="0"></label></div>
+<p id="error"></p><div class="fields"><button type="button" onclick="modal.close()">Cancel</button><button class="primary">Add to queue</button></div></form></dialog>
+</main>
+<script>
+const $=id=>document.getElementById(id),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+let jobs=[],filter='All downloads',seq=0
+for(let i=1;i<=8;i++)$('slots').add(new Option(i+' at once',i))
+const groups={Video:'mp4 mkv webm mov avi',Music:'mp3 wav m4a ogg flac',Documents:'doc docx pdf txt xlsx pptx csv',Archives:'zip rar gz 7z tar',Programs:'exe msi apk dmg deb'}
+function ext(j){return j.name.includes('.')?j.name.split('.').pop().toLowerCase():''}
+function type(j){return Object.keys(groups).find(k=>groups[k].split(' ').includes(ext(j)))||'Other'}
+function size(n){let i=0;while(n>=1024&&i<4){n/=1024;i++}return n.toFixed(i?1:0)+' '+['B','KiB','MiB','GiB','TiB'][i]}
+function status(j){return j.state=='Queued'&&j.start>Date.now()/1000?'Scheduled':j.state}
+function matches(j,f){return f=='All downloads'||status(j)==f||type(j)==f}
+function choose(f){filter=f;draw()}
+function draw(){
+ $('title').textContent=filter
+ function menu(id,items){let html=items.map(k=>`<button class="${filter==k?'on':''}" onclick="choose('${k}')">${k}<b>${jobs.filter(j=>matches(j,k)).length}</b></button>`).join('');if($(id).innerHTML!=html)$(id).innerHTML=html}
+ menu('states',['All downloads','Downloading','Queued','Scheduled','Paused','Completed','Failed'])
+ menu('types',[...Object.keys(groups),'Other'])
+ let shown=jobs.filter(j=>matches(j,filter)&&j.name.toLowerCase().includes($('search').value.toLowerCase()))
+ $('stats').innerHTML='<strong>↓ '+size(jobs.reduce((s,j)=>s+j.speed,0))+'/s</strong> &nbsp; · &nbsp; '+jobs.filter(j=>j.state=='Downloading').length+' active &nbsp; · &nbsp; '+jobs.filter(j=>j.state=='Completed').length+' completed'
+ $('count').textContent=shown.length+' of '+jobs.length
+ let html=shown.map(j=>{
+ let s=status(j),pct=j.total?Math.floor(j.done/j.total*100):0
+ let btn=(op,label)=>`<button onclick="call('${op}','${j.id}')">${label}</button>`
+ return `<div class="row"><div class="badge">${esc(ext(j).slice(0,5).toUpperCase()||'FILE')}</div><div class="file"><b>${esc(j.name)}</b><small>${size(j.done)} ${j.total?' / '+size(j.total):''} · ${esc(new URL(j.url).hostname)}</small><small class="Failed">${esc(j.error)}</small></div>
+ <div class="progress"><b class="${s}">${s}</b> ${j.total?pct+'%':''}<progress max="100" value="${pct}"></progress><small>${s=='Scheduled'?new Date(j.start*1000).toLocaleString():s=='Downloading'?size(j.speed)+'/s · '+j.connections+' streams'+(j.speed&&j.total?' · '+Math.ceil((j.total-j.done)/j.speed)+'s left':''):''}</small></div>
+ ${['Queued','Scheduled','Downloading'].includes(s)?btn('pause','Pause'):['Failed','Paused'].includes(s)?btn('resume',s=='Failed'?'Retry':'Resume'):''}
+ ${['Downloading','Stopping'].includes(s)?'':btn('remove','Remove')}</div>`
+ }).join('')||`<div id="empty">${document.querySelector('svg').outerHTML}<h3>${jobs.length?'No matching downloads':'Your queue is empty'}</h3>${jobs.length?'Change your search or category.':'Choose Add links to start or schedule a download.'}</div>`
+ if($('rows').dataset.last!==html){$('rows').innerHTML=html;$('rows').dataset.last=html}
+}
+async function call(op,id,extra={}){
+ if(op=='remove'&&!confirm('Remove this entry and any partial data? Completed files stay on disk.'))return
+ let n=++seq
+ try{
+ let r=await fetch('/',{method:'POST',headers:{'X-Relay':'__TOKEN__'},body:JSON.stringify({op,id,...extra})})
+ let d=await r.json();if(!r.ok)throw Error(d)
+ if(op=='add'){$('form').reset();$('modal').close();filter='All downloads';$('search').value='';$('error').textContent=''}
+ if(n<seq&&op=='list')return
+ jobs=d.jobs;$('path').textContent=d.folder;$('slots').value=d.limit;draw()
+ }catch(e){if(op=='add')$('error').textContent=e.message;else if(op=='list')$('stats').textContent='Disconnected. Restart Relay and use the new tab.';else alert(e.message)}
+}
+$('form').onsubmit=e=>{e.preventDefault();call('add',null,{urls:$('urls').value,start:Date.parse($('start').value)/1000||0,rate:$('rate').value||0})}
+call('list');setInterval(()=>call('list'),900)
+</script></html>
